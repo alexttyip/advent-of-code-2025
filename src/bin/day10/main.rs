@@ -2,7 +2,7 @@
 
 use itertools::Itertools;
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashSet};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::time::Instant;
 
 fn parse_line(line: &str) -> (usize, Vec<Vec<usize>>, Vec<usize>) {
@@ -33,95 +33,59 @@ fn parse_line(line: &str) -> (usize, Vec<Vec<usize>>, Vec<usize>) {
 
     (target_diagram, buttons, joltage)
 }
-fn part1() -> usize {
-    let lines = include_str!("input.txt").lines().map(parse_line);
 
-    let mut ans = 0;
-    'line: for (target_diagram, buttons, _) in lines {
-        let buttons = buttons
-            .iter()
-            .map(|button| button.iter().map(|i| 2u32.pow(*i as u32) as usize).sum())
-            .collect_vec();
-
-        for i in 1..=buttons.len() {
-            for combination in buttons.iter().combinations(i) {
-                let mut state = 0;
-
-                for button in combination {
-                    state ^= button;
-                    // dbg!(state);
-                }
-
-                if state == target_diagram {
-                    ans += i;
-                    continue 'line;
-                }
-            }
-        }
+fn dfs(
+    target: usize,
+    mut state: usize,
+    buttons: &Vec<usize>,
+    i: usize,
+    cache: &mut HashMap<(usize, usize), isize>,
+) -> isize {
+    if target == state {
+        return 0;
     }
+
+    if i == buttons.len() {
+        return -1;
+    }
+
+    let key = (state, i);
+
+    if let Some(out) = cache.get(&(key)) {
+        return *out;
+    }
+
+    let mut ans = 1000;
+    for button in buttons {
+        state ^= button;
+
+        let out = 1isize + dfs(target, state, buttons, i + 1, cache);
+        if out > 0 {
+            ans = ans.min(out);
+        }
+
+        state ^= button;
+    }
+
+    cache.insert(key, ans);
 
     ans
 }
 
-fn solve_joltage(
-    buttons: &Vec<Vec<usize>>,
-    target_joltage: &Vec<usize>,
-    queue: &mut BinaryHeap<(Reverse<usize>, Vec<usize>)>,
-    seen: &mut HashSet<Vec<usize>>,
-) -> usize {
-    while let Some((Reverse(cost), presses)) = queue.pop() {
-        if !seen.insert(presses.clone()) {
-            continue;
-        }
+fn part1() -> usize {
+    let lines = include_str!("input.txt").lines().map(parse_line);
 
-        let curr_joltage =
-            presses
+    lines
+        .map(|(target_diagram, buttons, _)| {
+            let buttons = buttons
                 .iter()
-                .zip(buttons)
-                .fold(vec![0; target_joltage.len()], |mut acc, (press, button)| {
-                    for i in button {
-                        acc[*i] += press;
-                    }
+                .map(|button| button.iter().map(|i| 2u32.pow(*i as u32) as usize).sum())
+                .collect_vec();
 
-                    acc
-                });
-
-        let mut correct = true;
-        let mut should_check_next = true;
-
-        for (curr, target) in curr_joltage.iter().zip(target_joltage) {
-            if curr == target {
-                continue;
-            }
-
-            if curr > target {
-                correct = false;
-                should_check_next = false;
-                break;
-            }
-
-            if curr < target {
-                correct = false;
-            }
-        }
-
-        if correct {
-            return presses.iter().sum();
-        }
-
-        if !should_check_next {
-            continue;
-        }
-
-        let new_cost = cost + 1;
-        for i in 0..presses.len() {
-            let mut new_presses = presses.clone();
-            new_presses[i] += 1;
-            queue.push((Reverse(new_cost), new_presses));
-        }
-    }
-
-    panic!()
+            dfs(target_diagram, 0, &buttons, 0, &mut HashMap::new())
+        })
+        .sum::<isize>()
+        .unsigned_abs()
 }
 
 fn part2() -> usize {
@@ -129,11 +93,9 @@ fn part2() -> usize {
 
     let mut ans = 0;
     for (_, buttons, joltage) in lines {
-        let mut counts = vec![0;joltage.len()];
+        let mut counts = vec![0; joltage.len()];
 
-        dbg!(buttons.iter().flatten().counts());
-
-
+        // dbg!(buttons.iter().flatten().counts());
 
         // dbg!(ans);
         // let mut queue = BinaryHeap::from_iter((0..buttons.len()).map(|i| {
@@ -186,8 +148,8 @@ pub fn main() {
     println!("Part 1 took: {:.2?}", part1_elapsed);
     println!("Part 2 took: {:.2?}", part2_elapsed);
 
-    // assert_eq!(part1, 0);
-    // assert_eq!(part2, 0);
+    assert_eq!(part1, 411);
+    assert_eq!(part2, 16063);
 }
 
 #[cfg(test)]
