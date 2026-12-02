@@ -55,7 +55,7 @@ fn dfs(
         return *out;
     }
 
-    let mut ans = 1000;
+    let mut ans = 9999999;
     for button in buttons {
         state ^= button;
 
@@ -88,12 +88,50 @@ fn part1() -> usize {
         .unsigned_abs()
 }
 
-fn part2() -> usize {
-    let lines = include_str!("input.txt").lines().map(parse_line);
+fn solve_joltage(mut joltage: Vec<usize>, buttons: Vec<usize>) -> isize {
+    if joltage.iter().all(|level| *level == 0) {
+        return 0;
+    }
+
+    let target_parity = joltage
+        .iter()
+        .fold(0, |acc, curr| acc * 2 + (curr % 2 == 1) as usize);
+
+    println!("{:#06b}", target_parity);
+
+    let ans = dfs(target_parity, 0, &buttons, 0, &mut HashMap::new());
+
+    joltage.iter_mut().for_each(|level| {
+        if *level % 2 != 0 {
+            *level -= 1;
+        }
+
+        *level /= 2;
+    });
+
+    dbg!(ans);
+
+    ans + solve_joltage(joltage, buttons) * 2 
+}
+
+fn part2() -> isize {
+    let lines = include_str!("ex.txt").lines().map(parse_line);
 
     let mut ans = 0;
+
     for (_, buttons, joltage) in lines {
-        let mut counts = vec![0; joltage.len()];
+        let buttons = buttons
+            .iter()
+            .map(|button| button.iter().map(|i| 2u32.pow(*i as u32) as usize).sum())
+            .collect_vec();
+
+        let a = solve_joltage(joltage, buttons);
+
+        dbg!(a);
+
+        ans += a;
+
+        // let mut counts = vec![0; joltage.len()];
 
         // dbg!(buttons.iter().flatten().counts());
 
